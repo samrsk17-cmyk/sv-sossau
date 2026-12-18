@@ -183,7 +183,23 @@ replacement_deadline:
   };
 
   result.textContent = 'Termin wird übertragen...';
+if (!payload.replacement_task) {
+  const {data: existing, error: readError} = await syncDB
+    .from('events')
+    .select('replacement_task,replacement_deadline')
+    .eq('teammanager_id', String(e.id))
+    .maybeSingle();
 
+  if (readError) {
+    result.textContent = 'Fehler: ' + readError.message;
+    return;
+  }
+
+  if (existing) {
+    payload.replacement_task = existing.replacement_task;
+    payload.replacement_deadline = existing.replacement_deadline;
+  }
+}
   const {error} = await syncDB
     .from('events')
     .upsert(payload,{onConflict:'teammanager_id'});
