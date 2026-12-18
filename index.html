@@ -171,7 +171,15 @@ async function syncPublish(){
     starts_at:start.toISOString(),
     ends_at:end ? end.toISOString() : null,
     location:e.place || null,
-    deadline:deadline.toISOString()
+    deadline:deadline.toISOString(),
+replacement_task:
+  syncEl('syncReplacement').value.trim() || null,
+replacement_deadline:
+  syncEl('syncReplacementDeadline').value
+  ? new Date(
+      syncEl('syncReplacementDeadline').value
+    ).toISOString()
+  : null
   };
 
   result.textContent = 'Termin wird übertragen...';
