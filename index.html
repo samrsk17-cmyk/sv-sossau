@@ -98,7 +98,19 @@ function syncDeadline(){
   }
 
   const start = new Date(e.date+'T'+e.start);
-  const hours = /spiel/i.test(e.type) ? 24 : 3;
+  const hours = /spiel/i.test(e.type) ? 24 : const replacementEnd = new Date(
+  start.getTime() + 48 * 3600000
+);
+
+const replacementLocal = new Date(
+  replacementEnd.getTime() -
+  replacementEnd.getTimezoneOffset() * 60000
+);
+
+syncEl('syncReplacementDeadline').value =
+  replacementLocal.toISOString().slice(0,16);
+
+syncEl('syncReplacement').value = '';
   const deadline = new Date(start.getTime()-hours*3600000);
 
   const local = new Date(
