@@ -23,7 +23,14 @@ const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,
 
 <label>Rückmeldefrist</label>
 <input id="syncDeadlineInput" type="datetime-local">
+<label>Ersatztraining</label>
+<textarea id="syncReplacement"
+rows="3"
+style="width:100%;padding:12px;border-radius:10px;font-size:16px"
+placeholder="Individuelle Ersatzaufgabe eingeben"></textarea>
 
+<label>Abgabefrist für Ersatztraining</label>
+<input id="syncReplacementDeadline" type="datetime-local">
 <button onclick="syncPublish()">Termin veröffentlichen</button>
 
 <p id="syncResult"></p>
