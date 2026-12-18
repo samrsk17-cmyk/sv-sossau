@@ -110,6 +110,11 @@ Termin veröffentlichen
 </button>
 
 <p id="syncResult" role="status"></p>
+<hr>
+<h2>📋 Teilnehmerübersicht</h2>
+<p class="muted">Rückmeldungen der freigegebenen Spielerkonten. Keine Änderung der Anwesenheitsstatistik.</p>
+<button class="homebutton" onclick="syncResponses()">Rückmeldungen aktualisieren</button>
+<div id="responseList" role="status"></div>
 </section>
 </main>
 
@@ -360,6 +365,7 @@ ${esc(e.date.split('-').reverse().join('.'))} · ${esc(e.start||'')}
 <button class="primary" onclick="openEvent('${e.id}');window.scrollTo(0,0)">
 Anwesenheit öffnen
 </button>
+<button onclick="openResponses(this.dataset.event)" data-event="${esc(e.id)}">📋 Rückmeldungen</button>
 </article>
 `).join('')||'<section>Keine bevorstehenden Termine.</section>');
 
@@ -499,6 +505,7 @@ ${esc(e.detail)} · ${esc(e.place)} ${esc(e.start)} ${esc(e.end)}
 </p>
 
 <button onclick="openEvent('${e.id}')">Bearbeiten</button>
+<button onclick="openResponses(this.dataset.event)" data-event="${esc(e.id)}">📋 Rückmeldungen</button>
 
 <button onclick="if(confirm('Termin löschen?')){d.events=d.events.filter(e=>e.id!=='${e.id}');if(selected==='${e.id}'){selected='';draft={date:today,type:'Training',opponent:'',season:d.season,entries:{}}}update()}">
 Löschen
@@ -685,6 +692,7 @@ const {error}=await syncDB.auth.signOut();
 
 if(error)throw error;
 
+clearResponses();
 syncEl('syncStatus').textContent='Nicht angemeldet';
 syncEl('syncPassword').value='';
 syncEl('syncResult').textContent='';
@@ -695,7 +703,7 @@ syncEl('syncStatus').textContent=error.message;
 
 }
 
-function syncLoadEvents(){
+function syncLoadEvents(includeId){
 
 const select=syncEl('syncEvent');
 const previous=select.value;
@@ -706,7 +714,7 @@ const now=new Date();
 now.setHours(0,0,0,0);
 
 d.events
-.filter(e=>new Date(e.date+'T23:59')>=now)
+.filter(e=>new Date(e.date+'T23:59')>=now || String(e.id)===includeId)
 .sort((a,b)=>a.date.localeCompare(b.date))
 .forEach(e=>{
 
@@ -723,8 +731,8 @@ select.appendChild(option);
 
 });
 
-if(Array.from(select.options).some(o=>o.value===previous)){
-select.value=previous;
+if(Array.from(select.options).some(o=>o.value===(includeId||previous))){
+select.value=includeId||previous;
 }
 
 syncDeadline();
@@ -744,6 +752,8 @@ let syncSelectionVersion=0;
 async function syncDeadline(){
 
 const version=++syncSelectionVersion;
+clearResponses();
+void syncResponses();
 
 const e=d.events.find(
 x=>String(x.id)===syncEl('syncEvent').value
@@ -955,6 +965,7 @@ const {error}=await syncDB
 if(error)throw error;
 
 result.textContent='✓ Termin erfolgreich veröffentlicht!';
+void syncResponses();
 
 }catch(error){
 
@@ -1006,6 +1017,66 @@ syncEl('syncStatus').textContent='Verbindungsfehler: '+error.message;
 
 }
 
+let responseVersion=0;
+function clearResponses(){
+ responseVersion++;
+ syncEl('responseList').replaceChildren();
+}
+function openResponses(id){
+ syncLoadEvents(String(id));
+ syncEl('cloudSync').scrollIntoView({behavior:'smooth'});
+}
+async function syncResponses(){
+ const version=++responseVersion;
+ const list=syncEl('responseList');
+ const id=syncEl('syncEvent').value;
+ const current=()=>version===responseVersion && id===syncEl('syncEvent').value;
+ list.textContent='Rückmeldungen werden geladen ...';
+ try{
+ if(!id){list.textContent='Bitte einen Termin auswählen.';return;}
+ if(!syncDB)throw Error('Keine Verbindung zu Supabase.');
+ const {data:{session},error:authError}=await syncDB.auth.getSession();
+ if(authError)throw authError;
+ if(!session || !await syncCheckTrainer(session.user))throw Error('Bitte zuerst als Trainer anmelden.');
+ if(!current())return;
+ const {data:event,error:eventError}=await syncDB.from('events').select('id,title,starts_at,deadline').eq('teammanager_id',id).maybeSingle();
+ if(eventError)throw eventError;
+ if(!current())return;
+ if(!event){list.textContent='Dieser Termin wurde noch nicht veröffentlicht.';return;}
+ const [profiles,responses]=await Promise.all([
+ syncDB.from('profiles').select('id,full_name').eq('role','player').eq('approved',true),
+ syncDB.from('responses').select('player_id,status,reason').eq('event_id',event.id)
+ ]);
+ if(!current())return;
+ if(profiles.error)throw profiles.error;
+ if(responses.error)throw responses.error;
+ const players=profiles.data||[];
+ const byId=new Map((responses.data||[]).map(r=>[r.player_id,r]));
+ const groups={yes:[],no:[],open:[]};
+ const reasons={private:'Privat',work:'Arbeit',other:'Sonstiges',ill:'Krank'};
+ players.sort((a,b)=>(a.full_name||'').localeCompare(b.full_name||'','de')).forEach(p=>{
+ const r=byId.get(p.id);
+ const key=r?.status==='yes'?'yes':r?.status==='no'?'no':'open';
+ groups[key].push({name:p.full_name||'Spieler ohne Namen',reason:key==='no'?(reasons[r.reason]||'Nicht angegeben'):''});
+ });
+ list.replaceChildren();
+ function add(parent,tag,text){const n=document.createElement(tag);n.textContent=text;parent.appendChild(n);return n;}
+ add(list,'h3',event.title+' – '+new Date(event.starts_at).toLocaleString('de-DE',{timeZone:'Europe/Berlin',dateStyle:'medium',timeStyle:'short'}));
+ add(list,'p',players.length+' freigegebene Spielerkonten · Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}));
+ if(event.deadline)add(list,'p','Rückmeldefrist: '+new Date(event.deadline).toLocaleString('de-DE',{timeZone:'Europe/Berlin',dateStyle:'medium',timeStyle:'short'})).className='muted';
+ const metrics=add(list,'div','');metrics.className='metrics';
+ const definitions=[['yes','Zusagen','#17623d'],['no','Absagen','#b33434'],['open','Offen','#a66b08']];
+ for(const [key,label,color] of definitions){const m=add(metrics,'div','');m.className='metric';add(m,'strong',String(groups[key].length)).style.color=color;add(m,'span',label);}
+ for(const [key,label,color] of definitions){
+ add(list,'h3',label+' ('+groups[key].length+')').style.color=color;
+ if(!groups[key].length){add(list,'p','Keine').className='muted';continue;}
+ const ul=add(list,'ul','');
+ for(const p of groups[key])add(ul,'li',p.name+(p.reason?' – '+p.reason:''));
+ }
+ add(list,'p','Lokaler Kader: '+d.players.filter(p=>p.active).length+' aktive Spieler. Noch nicht verknüpfte Konten werden nicht als offen gezählt.').className='muted';
+ }catch(error){if(current())list.textContent='Rückmeldungen konnten nicht geladen werden: '+error.message;}
+}
+if(syncDB)syncDB.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT')clearResponses();});
 syncInit();
 
 </script>
