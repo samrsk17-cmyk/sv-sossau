@@ -1,18 +1,92 @@
-<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#17623d"><link rel="apple-touch-icon" href="icon.png"><title>SV Sossau Teammanager</title><style> *{box-sizing:border-box}body{margin:0;background:#f1f4f3;color:#17231e;font:16px -apple-system,BlinkMacSystemFont,sans-serif}header{background:var(--club,#17623d);color:white;padding:24px 18px}header img{width:64px;height:64px;object-fit:contain;float:right}h1{font-size:25px;margin:6px 0}main{max-width:760px;margin:auto;padding:14px}nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}button,input,select,textarea{font:inherit;border:1px solid #cbd4ce;border-radius:9px;padding:10px;background:white;color:#17231e;max-width:100%}button{cursor:pointer}button.active,.primary{background:var(--club,#17623d);color:white}section,article{background:white;border-radius:12px;padding:14px;margin-bottom:10px}label{display:block;font-size:13px;margin:8px 0 4px}input:not([type=color]),textarea{width:100%}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1;min-width:0}.statuses{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}.statuses button{font-size:13px;padding:9px 7px}.muted{color:#65736b;font-size:13px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:9px 4px;border-bottom:1px solid #ddd}h2{font-size:20px} @media print{nav,button,input,select,textarea,.noprint{display:none!important}body{background:white}article,section{break-inside:avoid}}body{background:#edf2ef}header{padding:24px 20px;background:linear-gradient(125deg,var(--club),#142d23);border-radius:0 0 24px 24px}header small{letter-spacing:2px;opacity:.8}header h1{font-size:30px}main{padding:16px 14px 110px}nav{position:fixed;bottom:0;left:0;right:0;z-index:10;background:#fff;box-shadow:0 -4px 24px #0001;display:grid;grid-template-columns:repeat(6,1fr);gap:2px;padding:8px 4px calc(8px + env(safe-area-inset-bottom));margin:0}nav button{border:0;font-size:10px;padding:8px 1px;border-radius:12px}nav button span{display:block;font-size:22px;margin-bottom:4px}section,article{border-radius:18px;box-shadow:0 2px 12px #163c2010;padding:16px}button{min-height:44px}input,select,textarea{font-size:16px}h2{margin:0 0 12px}.statuses{display:grid;grid-template-columns:repeat(3,1fr)}.statuses button{font-size:12px;min-height:44px}.statuses button.active[data-s="1"]{background:#a66b08}.statuses button.active[data-s="2"]{background:#b33434}.statuses button.active[data-s="3"],.statuses button.active[data-s="4"]{background:#a54c19}.statuses button.active[data-s="5"]{background:#66736b}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.metric{background:white;border-radius:15px;padding:12px 8px;text-align:center}.metric strong{display:block;font-size:25px;color:var(--club)}.bar{height:5px;background:#e4eae6;border-radius:5px;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--club)}.savebar{position:sticky;bottom:85px;width:100%;box-shadow:0 3px 15px #0002}.eventdate{font-size:12px;color:var(--club);font-weight:bold}.homebutton{width:100%;text-align:left;margin-top:8px}.muted{line-height:1.5}details summary{padding:8px 0;color:#52675b;cursor:pointer}</style><header><img id="logo" hidden><small>TRAINER-APP</small><h1>SV Sossau</h1>Teammanager</header><main><nav id="nav"></nav><div id="warning" role="alert"></div><div id="app"></div></main><script>
-const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);let year=+today.slice(0,4)-( +today.slice(5,7)<7?1:0);let fresh=()=>({"players": [], "events": [], "season": "2026/2027", "color": "#17623d", "logo": ""});let d=fresh();try{let s=localStorage.getItem('sossau-import-v2');if(s)d=JSON.parse(s)}catch(e){$('warning').textContent='Lokaler Speicher nicht verfügbar. Bitte Sicherungen exportieren.'}let tab=d.players.length?5:4,selected='',draft={date:today,type:'Training',opponent:'',season:d.season,entries:{}};const statuses=['Anwesend','Entschuldigt','Unentschuldigt'];const labels=['✓ Zusage','Entschuldigt','Nicht entschuldigt'];function defaults(){d.players.filter(p=>p.active).forEach(p=>{if(!draft.entries[p.id]?.status)entry(p.id).status='Anwesend'})}function save(){try{localStorage.setItem('sossau-import-v2',JSON.stringify(d));$('warning').textContent='';return true}catch(e){$('warning').textContent='Speichern fehlgeschlagen. Bitte JSON-Sicherung exportieren.';return false}}function update(){save();render()}function newEvent(){selected='';draft={date:today,type:'Training',opponent:'',season:d.season,entries:{}};tab=0;render()}function entry(id){return draft.entries[id]??={status:'',minutes:'',note:''}}function openEvent(id){selected=id;draft=JSON.parse(JSON.stringify(d.events.find(e=>e.id===id)));tab=0;render()}function commit(){if(!draft.date||!draft.season.trim()){alert('Datum und Saison eingeben.');return}if(!selected)selected=(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2));let e=JSON.parse(JSON.stringify({...draft,id:selected,planned:!Object.values(draft.entries).some(x=>x.status)}));let i=d.events.findIndex(x=>x.id===selected);if(i<0)d.events.push(e);else d.events[i]=e;if(save())alert('Termin gespeichert.');render()}function stats(){let ev=d.events.filter(e=>e.season===d.season);return d.players.map(p=>{let a=ev.filter(e=>e.type==='Training').map(e=>e.entries[p.id]).filter(x=>x?.status),b=ev.filter(e=>e.type==='Spiel').map(e=>e.entries[p.id]).filter(x=>x?.status);return [p.name,a.filter(x=>x.status==='Anwesend').length,a.length,b.filter(x=>x.status==='Anwesend').length,b.length,b.filter(x=>x.status==='Anwesend').reduce((n,x)=>n+(+x.minutes||0),0)]})}function download(name,content,type){let u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}function csv(){let cell=v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';let rows=[['Saison','Datum','Art','Gegner','Spieler','Status','Minuten','Terminnotiz','Spielernotiz']];d.events.filter(e=>e.season===d.season).forEach(e=>d.players.forEach(p=>{let x=e.entries[p.id];if(x)rows.push([e.season,e.date,e.type,e.opponent,p.name,x.status,x.minutes,x.note,p.note])}));download('SV-Sossau.csv','\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\r\n'),'text/csv;charset=utf-8')}function render(){document.documentElement.style.setProperty('--club',d.color);$('logo').hidden=!d.logo;if(d.logo)$('logo').src=d.logo;$('nav').innerHTML=[[5,'Start','⌂'],[0,'Erfassen','✓'],[2,'Termine','▦'],[1,'Kader','♟'],[3,'Statistik','▥'],[4,'Setup','⚙']].map(([i,x,ic])=>`<button class="${tab===i?'active':''}" onclick="if(${i}===0&&!selected&&!Object.values(draft.entries).some(x=>x.status))defaults();tab=${i};render();window.scrollTo(0,0)"><span>${ic}</span>${x}</button>`).join('');let h='';if(tab===5){let upcoming=d.events.filter(e=>e.date>=today).sort((a,b)=>a.date.localeCompare(b.date));h=`<section><div class=muted>SAISON ${esc(d.season)}</div><h2>Dein Team im Überblick</h2><button class="primary homebutton" onclick="newEvent();window.scrollTo(0,0)">＋ Anwesenheit erfassen</button></section><div class=metrics><div class=metric><strong>${d.players.filter(p=>p.active).length}</strong>Aktive Spieler</div><div class=metric><strong>${d.events.filter(e=>e.season===d.season&&!e.planned).length}</strong>Erfasst</div><div class=metric><strong>${upcoming.length}</strong>Bevorstehend</div></div><h2>Nächste Termine</h2>`+ (upcoming.slice(0,5).map(e=>`<article><div class=eventdate>${esc(e.date.split('-').reverse().join('.'))} · ${esc(e.start||'')}</div><h2>${esc(e.type)} ${esc(e.opponent||'')}</h2><p class=muted>${esc(e.detail||'')} ${esc(e.place||'')}</p><button class=primary onclick="openEvent('${e.id}');window.scrollTo(0,0)">Anwesenheit öffnen</button></article>`).join('')||'<section>Keine bevorstehenden Termine.</section>');}if(tab===0){h=`<section><div class="row"><b>${selected?'Termin bearbeiten':'Neuer Termin'}</b><button onclick="newEvent()">Neuer Termin</button></div><label>Datum</label><input type=date value="${esc(draft.date)}" onchange="draft.date=this.value"><label>Art</label><select onchange="draft.type=this.value;render()">${[...new Set(["Training","Spiel","Freiwillig","Kleinfeldt.",draft.type])].map(t=>`<option ${draft.type===t?"selected":""}>${esc(t)}</option>`).join("")}</select><label>Bezeichnung / Hinweis</label><input value="${esc(draft.detail)}" onchange="draft.detail=this.value"><label>Ort</label><input value="${esc(draft.place)}" onchange="draft.place=this.value"><div class="row"><div><label>Beginn</label><input type=time value="${esc(draft.start)}" onchange="draft.start=this.value"></div><div><label>Ende</label><input type=time value="${esc(draft.end)}" onchange="draft.end=this.value"></div></div><label>Saison</label><input value="${esc(draft.season)}" onchange="draft.season=this.value">${draft.type==='Spiel'?`<label>Gegner</label><input value="${esc(draft.opponent)}" onchange="draft.opponent=this.value">`:''}<p>${Object.values(draft.entries).filter(x=>x.status==='Anwesend').length} Zusagen</p><p class=muted>Neue und noch nicht erfasste geplante Termine starten mit Zusage für alle aktiven Spieler. Erst beim Speichern zählen die Einträge zur Statistik.</p><button onclick="d.players.filter(p=>p.active).forEach(p=>entry(p.id).status='Anwesend');render()">Alle auf Zusage</button></section>`;h+=d.players.filter(p=>p.active||draft.entries[p.id]).map(p=>{let x=entry(p.id);return `<article><b>${esc(p.name)}</b><div class=statuses>${statuses.map((s,i)=>`<button data-s="${i}" class="${x.status===s?'active':''}" onclick="entry('${p.id}').status='${s}';render()">${labels[i]}</button>`).join('')}${x.status&&!statuses.includes(x.status)?`<small class=muted>Bisher: ${esc(x.status)}</small>`:!x.status?`<small class=muted>Noch nicht erfasst</small>`:''}</div>${draft.type==='Spiel'?`<label>Einsatzminuten</label><input type=number min=0 max=180 value="${esc(x.minutes)}" onchange="entry('${p.id}').minutes=Math.max(0,Math.min(180,+this.value))">`:''}<details ${x.note?"open":""}><summary>Terminnotiz</summary><input value="${esc(x.note)}" onchange="entry('${p.id}').note=this.value"></details></article>`}).join('');h+='<button class="primary savebar" onclick="commit()">Termin speichern</button>'}if(tab===1){h='<section><button onclick="d.players.push({id:(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2)),name:\'Neuer Spieler\',note:\'\',active:true});update()">+ Spieler hinzufügen</button></section>'+d.players.map((p,i)=>`<article><label>Name</label><input value="${esc(p.name)}" onchange="d.players[${i}].name=this.value;save()"><label>Spielernotiz</label><textarea onchange="d.players[${i}].note=this.value;save()">${esc(p.note)}</textarea><button onclick="d.players[${i}].active=!d.players[${i}].active;update()">${p.active?'Archivieren':'Aktivieren'}</button></article>`).join('')}if(tab===2){h='<section><h2>Termine</h2><button class=primary onclick="newEvent()">＋ Neuer Termin</button></section>'+d.events.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<article><b>${esc(e.date)} · ${esc(e.type)} ${esc(e.opponent)}</b><p class=muted>${esc(e.season)} · ${e.planned?"Ohne Anwesenheitsdaten":"Erfasst"}<br>${esc(e.detail)} · ${esc(e.place)} ${esc(e.start)} ${esc(e.end)}</p><button onclick="openEvent('${e.id}')">Bearbeiten</button> <button onclick="if(confirm('Termin löschen?')){d.events=d.events.filter(e=>e.id!=='${e.id}');if(selected==='${e.id}'){selected='';draft={date:today,type:'Training',opponent:'',season:d.season,entries:{}}}update()}">Löschen</button></article>`).join('')}if(tab===3){h=`<section><h2>Saison ${esc(d.season)}</h2><label>Saison auswählen</label><select onchange="d.season=this.value;update()">${[...new Set([d.season,...d.events.map(e=>e.season)])].map(s=>`<option ${s===d.season?'selected':''}>${esc(s)}</option>`).join('')}</select><p class=muted>Quote aus erfassten Status; offene Einträge zählen nicht.</p><table><tr><th>Spieler</th><th>Training</th><th>Spiele</th><th>Min.</th></tr>${stats().map(([n,a,b,c,f,m])=>`<tr><td>${esc(n)}</td><td>${a}/${b} (${b?Math.round(a/b*100)+'%':'–'})<div class=bar><i style="width:${b?100*a/b:0}%"></i></div></td><td>${c}/${f}</td><td>${m}</td></tr>`).join('')}</table></section><button onclick="csv()">CSV für Excel</button> <button onclick="window.print()">Drucken / PDF</button>`}if(tab===4){h=`<section><h2>Vereinsdesign</h2><label>Vereinsfarbe</label><input type=color value="${esc(d.color)}" onchange="d.color=this.value;update()"><label>Wappen hochladen</label><input type=file accept="image/*" onchange="let f=this.files[0];if(f){let r=new FileReader();r.onload=()=>{d.logo=r.result;update()};r.readAsDataURL(f)}"><button onclick="d.logo='';update()">Wappen entfernen</button><label>Aktuelle Saison</label><input value="${esc(d.season)}" onchange="d.season=this.value;save()"></section><section><h2>Datensicherung</h2><button onclick="download('SV-Sossau-Sicherung.json',JSON.stringify(d),'application/json')">Sicherung exportieren</button><label>Sicherung wiederherstellen (ersetzt alle Daten)</label><input type=file accept=".json" onchange="let f=this.files[0];if(f&&confirm('Alle Daten ersetzen?'))f.text().then(t=>{try{let x=JSON.parse(t);if(!Array.isArray(x.players)||!Array.isArray(x.events)||!x.players.every(p=>/^[a-zA-Z0-9-]+$/.test(p.id))||!x.events.every(e=>/^[a-zA-Z0-9-]+$/.test(e.id)))throw Error();d=x;save();newEvent()}catch(e){alert('Ungültige Sicherung')}})"><p class=muted>Nur lokaler Browserspeicher, keine Cloud. Regelmäßig sichern. Gesundheitsangaben vertraulich behandeln.</p></section>`}$('app').innerHTML=h}render();</script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-<section id="cloudSync" style="padding:16px;margin:12px;border:1px solid #888;border-radius:12px">
-<h2>Spieler-App</h2>
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#17623d">
+<link rel="apple-touch-icon" href="icon.png">
+<title>SV Sossau Teammanager</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf2ef;color:#17231e;font:16px -apple-system,BlinkMacSystemFont,sans-serif}
+header{color:white;padding:24px 20px;background:linear-gradient(125deg,var(--club,#17623d),#142d23);border-radius:0 0 24px 24px}
+header img{width:64px;height:64px;object-fit:contain;float:right}
+header small{letter-spacing:2px;opacity:.8}
+header h1{font-size:30px;margin:6px 0}
+main{max-width:760px;margin:auto;padding:16px 14px 110px}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:10;background:#fff;box-shadow:0 -4px 24px #0001;display:grid;grid-template-columns:repeat(6,1fr);gap:2px;padding:8px 4px calc(8px + env(safe-area-inset-bottom));margin:0}
+nav button{border:0;font-size:10px;padding:8px 1px;border-radius:12px}
+nav button span{display:block;font-size:22px;margin-bottom:4px}
+button,input,select,textarea{font:inherit;border:1px solid #cbd4ce;border-radius:9px;padding:10px;background:white;color:#17231e;max-width:100%}
+button{cursor:pointer;min-height:44px}
+button:disabled{opacity:.5}
+button.active,.primary{background:var(--club,#17623d);color:white}
+section,article{background:white;border-radius:18px;box-shadow:0 2px 12px #163c2010;padding:16px;margin-bottom:10px}
+label{display:block;font-size:13px;margin:8px 0 4px}
+input:not([type=color]),textarea{width:100%}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1;min-width:0}
+.statuses{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:10px 0}
+.statuses button{font-size:12px;min-height:44px;padding:9px 7px}
+.statuses button.active[data-s="1"]{background:#a66b08}
+.statuses button.active[data-s="2"]{background:#b33434}
+.statuses button.active[data-s="3"],.statuses button.active[data-s="4"]{background:#a54c19}
+.statuses button.active[data-s="5"]{background:#66736b}
+.muted{color:#65736b;font-size:13px;line-height:1.5}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{text-align:left;padding:9px 4px;border-bottom:1px solid #ddd}
+h2{font-size:20px;margin:0 0 12px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.metric{background:white;border-radius:15px;padding:12px 8px;text-align:center}
+.metric strong{display:block;font-size:25px;color:var(--club)}
+.bar{height:5px;background:#e4eae6;border-radius:5px;margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--club)}
+.savebar{position:sticky;bottom:85px;width:100%;box-shadow:0 3px 15px #0002}
+.eventdate{font-size:12px;color:var(--club);font-weight:bold}
+.homebutton{width:100%;text-align:left;margin-top:8px}
+details summary{padding:8px 0;color:#52675b;cursor:pointer}
+#cloudSync{margin-top:24px;border:1px solid #cbd4ce}
+#cloudSync select{width:100%}
+#syncResult,#syncStatus{overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media print{
+nav,button,input,select,textarea,.noprint,#cloudSync{display:none!important}
+body{background:white}
+article,section{break-inside:avoid}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<img id="logo" hidden>
+<small>TRAINER-APP</small>
+<h1>SV Sossau</h1>
+Teammanager
+</header>
+
+<main>
+<nav id="nav"></nav>
+<div id="warning" role="alert"></div>
+<div id="app"></div>
+
+<section id="cloudSync">
+<h2>📲 Spieler-App</h2>
 
 <label>Trainer-E-Mail</label>
-<input id="syncEmail" type="email">
+<input id="syncEmail" type="email" autocomplete="email">
 
 <label>Passwort</label>
-<input id="syncPassword" type="password">
+<input id="syncPassword" type="password" autocomplete="current-password">
 
-<button onclick="syncLogin()">Anmelden</button>
+<div class="row">
+<button id="syncLoginButton" class="primary" onclick="syncLogin()">Anmelden</button>
 <button onclick="syncLogout()">Abmelden</button>
+</div>
 
 <p id="syncStatus">Nicht angemeldet</p>
 
@@ -23,197 +97,918 @@ const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,
 
 <label>Rückmeldefrist</label>
 <input id="syncDeadlineInput" type="datetime-local">
+
 <label>Ersatztraining</label>
-<textarea id="syncReplacement"
-rows="3"
-style="width:100%;padding:12px;border-radius:10px;font-size:16px"
+<textarea id="syncReplacement" rows="3"
 placeholder="Individuelle Ersatzaufgabe eingeben"></textarea>
 
 <label>Abgabefrist für Ersatztraining</label>
 <input id="syncReplacementDeadline" type="datetime-local">
-<button onclick="syncPublish()">Termin veröffentlichen</button>
 
-<p id="syncResult"></p>
+<button id="syncPublishButton" class="primary homebutton" onclick="syncPublish()">
+Termin veröffentlichen
+</button>
+
+<p id="syncResult" role="status"></p>
 </section>
+</main>
 
 <script>
-const syncDB = window.supabase.createClient(
-  'https://wobgzemipxvwmqgbltok.supabase.co',
-  'sb_publishable_33oCinmFvT-mxzPIGWFAxw_haEpNf7b',
-  {auth:{storageKey:'sossau-trainer-sync'}}
+const $ = id => document.getElementById(id);
+
+const esc = s => String(s??'').replace(
+/[&<>"']/g,
+c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])
 );
 
-const syncEl = id => document.getElementById(id);
+const today = new Date(
+Date.now()-new Date().getTimezoneOffset()*60000
+).toISOString().slice(0,10);
+
+let year = +today.slice(0,4)-(+today.slice(5,7)<7?1:0);
+
+let fresh = ()=>({
+players:[],
+events:[],
+season:"2026/2027",
+color:"#17623d",
+logo:""
+});
+
+let d = fresh();
+
+try{
+let s = localStorage.getItem('sossau-import-v2');
+if(s)d=JSON.parse(s);
+}catch(e){
+$('warning').textContent='Lokaler Speicher nicht verfügbar. Bitte Sicherungen exportieren.';
+}
+
+let tab=d.players.length?5:4;
+let selected='';
+let draft={
+date:today,
+type:'Training',
+opponent:'',
+season:d.season,
+entries:{}
+};
+
+const statuses=['Anwesend','Entschuldigt','Unentschuldigt'];
+const labels=['✓ Zusage','Entschuldigt','Nicht entschuldigt'];
+
+function defaults(){
+d.players.filter(p=>p.active).forEach(p=>{
+if(!draft.entries[p.id]?.status)
+entry(p.id).status='Anwesend';
+});
+}
+
+function save(){
+try{
+localStorage.setItem('sossau-import-v2',JSON.stringify(d));
+$('warning').textContent='';
+return true;
+}catch(e){
+$('warning').textContent='Speichern fehlgeschlagen. Bitte JSON-Sicherung exportieren.';
+return false;
+}
+}
+
+function update(){
+save();
+render();
+}
+
+function newEvent(){
+selected='';
+draft={
+date:today,
+type:'Training',
+opponent:'',
+season:d.season,
+entries:{}
+};
+tab=0;
+render();
+}
+
+function entry(id){
+return draft.entries[id]??={
+status:'',
+minutes:'',
+note:''
+};
+}
+
+function openEvent(id){
+selected=id;
+draft=JSON.parse(JSON.stringify(d.events.find(e=>e.id===id)));
+tab=0;
+render();
+}
+
+function commit(){
+if(!draft.date||!draft.season.trim()){
+alert('Datum und Saison eingeben.');
+return;
+}
+
+if(!selected){
+selected=globalThis.crypto?.randomUUID?.()||
+Date.now().toString(36)+Math.random().toString(36).slice(2);
+}
+
+let e=JSON.parse(JSON.stringify({
+...draft,
+id:selected,
+planned:!Object.values(draft.entries).some(x=>x.status)
+}));
+
+let i=d.events.findIndex(x=>x.id===selected);
+
+if(i<0)d.events.push(e);
+else d.events[i]=e;
+
+if(save())alert('Termin gespeichert.');
+
+render();
+}
+
+function stats(){
+let ev=d.events.filter(e=>e.season===d.season);
+
+return d.players.map(p=>{
+let a=ev.filter(e=>e.type==='Training')
+.map(e=>e.entries[p.id]).filter(x=>x?.status);
+
+let b=ev.filter(e=>e.type==='Spiel')
+.map(e=>e.entries[p.id]).filter(x=>x?.status);
+
+return [
+p.name,
+a.filter(x=>x.status==='Anwesend').length,
+a.length,
+b.filter(x=>x.status==='Anwesend').length,
+b.length,
+b.filter(x=>x.status==='Anwesend')
+.reduce((n,x)=>n+(+x.minutes||0),0)
+];
+});
+}
+
+function download(name,content,type){
+let u=URL.createObjectURL(new Blob([content],{type}));
+let a=document.createElement('a');
+a.href=u;
+a.download=name;
+a.click();
+setTimeout(()=>URL.revokeObjectURL(u),1000);
+}
+
+function csv(){
+let cell=v=>'"'+String(v??'')
+.replace(/^[=+@-]/,"'$&")
+.replace(/"/g,'""')+'"';
+
+let rows=[[
+'Saison','Datum','Art','Gegner','Spieler',
+'Status','Minuten','Terminnotiz','Spielernotiz'
+]];
+
+d.events.filter(e=>e.season===d.season).forEach(e=>{
+d.players.forEach(p=>{
+let x=e.entries[p.id];
+
+if(x)rows.push([
+e.season,e.date,e.type,e.opponent,p.name,
+x.status,x.minutes,x.note,p.note
+]);
+});
+});
+
+download(
+'SV-Sossau.csv',
+'\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\r\n'),
+'text/csv;charset=utf-8'
+);
+}
+
+function render(){
+
+document.documentElement.style.setProperty('--club',d.color);
+
+$('logo').hidden=!d.logo;
+if(d.logo)$('logo').src=d.logo;
+
+$('nav').innerHTML=[
+[5,'Start','⌂'],
+[0,'Erfassen','✓'],
+[2,'Termine','▦'],
+[1,'Kader','♟'],
+[3,'Statistik','▥'],
+[4,'Setup','⚙']
+].map(([i,x,ic])=>`
+<button class="${tab===i?'active':''}"
+onclick="if(${i}===0&&!selected&&!Object.values(draft.entries).some(x=>x.status))defaults();tab=${i};render();window.scrollTo(0,0)">
+<span>${ic}</span>${x}
+</button>
+`).join('');
+
+let h='';
+
+if(tab===5){
+
+let upcoming=d.events.filter(e=>e.date>=today)
+.sort((a,b)=>a.date.localeCompare(b.date));
+
+h=`
+<section>
+<div class="muted">SAISON ${esc(d.season)}</div>
+<h2>Dein Team im Überblick</h2>
+<button class="primary homebutton" onclick="newEvent();window.scrollTo(0,0)">
+＋ Anwesenheit erfassen
+</button>
+<button class="homebutton" onclick="document.getElementById('cloudSync').scrollIntoView({behavior:'smooth'})">
+📲 Spieler-App / Termine veröffentlichen
+</button>
+</section>
+
+<div class="metrics">
+<div class="metric">
+<strong>${d.players.filter(p=>p.active).length}</strong>
+Aktive Spieler
+</div>
+<div class="metric">
+<strong>${d.events.filter(e=>e.season===d.season&&!e.planned).length}</strong>
+Erfasst
+</div>
+<div class="metric">
+<strong>${upcoming.length}</strong>
+Bevorstehend
+</div>
+</div>
+
+<h2>Nächste Termine</h2>
+`+(upcoming.slice(0,5).map(e=>`
+<article>
+<div class="eventdate">
+${esc(e.date.split('-').reverse().join('.'))} · ${esc(e.start||'')}
+</div>
+<h2>${esc(e.type)} ${esc(e.opponent||'')}</h2>
+<p class="muted">${esc(e.detail||'')} ${esc(e.place||'')}</p>
+<button class="primary" onclick="openEvent('${e.id}');window.scrollTo(0,0)">
+Anwesenheit öffnen
+</button>
+</article>
+`).join('')||'<section>Keine bevorstehenden Termine.</section>');
+
+}
+
+if(tab===0){
+
+h=`
+<section>
+<div class="row">
+<b>${selected?'Termin bearbeiten':'Neuer Termin'}</b>
+<button onclick="newEvent()">Neuer Termin</button>
+</div>
+
+<label>Datum</label>
+<input type="date" value="${esc(draft.date)}" onchange="draft.date=this.value">
+
+<label>Art</label>
+<select onchange="draft.type=this.value;render()">
+${[...new Set(["Training","Spiel","Freiwillig","Kleinfeldt.",draft.type])].map(t=>`
+<option ${draft.type===t?"selected":""}>${esc(t)}</option>
+`).join("")}
+</select>
+
+<label>Bezeichnung / Hinweis</label>
+<input value="${esc(draft.detail)}" onchange="draft.detail=this.value">
+
+<label>Ort</label>
+<input value="${esc(draft.place)}" onchange="draft.place=this.value">
+
+<div class="row">
+<div>
+<label>Beginn</label>
+<input type="time" value="${esc(draft.start)}" onchange="draft.start=this.value">
+</div>
+<div>
+<label>Ende</label>
+<input type="time" value="${esc(draft.end)}" onchange="draft.end=this.value">
+</div>
+</div>
+
+<label>Saison</label>
+<input value="${esc(draft.season)}" onchange="draft.season=this.value">
+
+${draft.type==='Spiel'?`
+<label>Gegner</label>
+<input value="${esc(draft.opponent)}" onchange="draft.opponent=this.value">
+`:''}
+
+<p>${Object.values(draft.entries).filter(x=>x.status==='Anwesend').length} Zusagen</p>
+
+<p class="muted">
+Neue und noch nicht erfasste geplante Termine starten mit Zusage für alle aktiven Spieler. Erst beim Speichern zählen die Einträge zur Statistik.
+</p>
+
+<button onclick="d.players.filter(p=>p.active).forEach(p=>entry(p.id).status='Anwesend');render()">
+Alle auf Zusage
+</button>
+</section>
+`;
+
+h+=d.players.filter(p=>p.active||draft.entries[p.id]).map(p=>{
+
+let x=entry(p.id);
+
+return `
+<article>
+<b>${esc(p.name)}</b>
+
+<div class="statuses">
+${statuses.map((s,i)=>`
+<button data-s="${i}" class="${x.status===s?'active':''}"
+onclick="entry('${p.id}').status='${s}';render()">
+${labels[i]}
+</button>
+`).join('')}
+
+${x.status&&!statuses.includes(x.status)?
+`<small class="muted">Bisher: ${esc(x.status)}</small>`:
+!x.status?`<small class="muted">Noch nicht erfasst</small>`:''}
+</div>
+
+${draft.type==='Spiel'?`
+<label>Einsatzminuten</label>
+<input type="number" min="0" max="180" value="${esc(x.minutes)}"
+onchange="entry('${p.id}').minutes=Math.max(0,Math.min(180,+this.value))">
+`:''}
+
+<details ${x.note?"open":""}>
+<summary>Terminnotiz</summary>
+<input value="${esc(x.note)}" onchange="entry('${p.id}').note=this.value">
+</details>
+</article>
+`;
+}).join('');
+
+h+='<button class="primary savebar" onclick="commit()">Termin speichern</button>';
+
+}
+
+if(tab===1){
+
+h=`<section>
+<button onclick="d.players.push({id:(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2)),name:'Neuer Spieler',note:'',active:true});update()">
++ Spieler hinzufügen
+</button>
+</section>`;
+
+h+=d.players.map((p,i)=>`
+<article>
+<label>Name</label>
+<input value="${esc(p.name)}" onchange="d.players[${i}].name=this.value;save()">
+
+<label>Spielernotiz</label>
+<textarea onchange="d.players[${i}].note=this.value;save()">${esc(p.note)}</textarea>
+
+<button onclick="d.players[${i}].active=!d.players[${i}].active;update()">
+${p.active?'Archivieren':'Aktivieren'}
+</button>
+</article>
+`).join('');
+
+}
+
+if(tab===2){
+
+h='<section><h2>Termine</h2><button class="primary" onclick="newEvent()">＋ Neuer Termin</button></section>';
+
+h+=d.events.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`
+<article>
+<b>${esc(e.date)} · ${esc(e.type)} ${esc(e.opponent)}</b>
+
+<p class="muted">
+${esc(e.season)} · ${e.planned?"Ohne Anwesenheitsdaten":"Erfasst"}
+<br>
+${esc(e.detail)} · ${esc(e.place)} ${esc(e.start)} ${esc(e.end)}
+</p>
+
+<button onclick="openEvent('${e.id}')">Bearbeiten</button>
+
+<button onclick="if(confirm('Termin löschen?')){d.events=d.events.filter(e=>e.id!=='${e.id}');if(selected==='${e.id}'){selected='';draft={date:today,type:'Training',opponent:'',season:d.season,entries:{}}}update()}">
+Löschen
+</button>
+</article>
+`).join('');
+
+}
+
+if(tab===3){
+
+h=`
+<section>
+<h2>Saison ${esc(d.season)}</h2>
+
+<label>Saison auswählen</label>
+<select onchange="d.season=this.value;update()">
+${[...new Set([d.season,...d.events.map(e=>e.season)])].map(s=>`
+<option ${s===d.season?'selected':''}>${esc(s)}</option>
+`).join('')}
+</select>
+
+<p class="muted">Quote aus erfassten Status; offene Einträge zählen nicht.</p>
+
+<table>
+<tr>
+<th>Spieler</th>
+<th>Training</th>
+<th>Spiele</th>
+<th>Min.</th>
+</tr>
+
+${stats().map(([n,a,b,c,f,m])=>`
+<tr>
+<td>${esc(n)}</td>
+<td>
+${a}/${b} (${b?Math.round(a/b*100)+'%':'–'})
+<div class="bar"><i style="width:${b?100*a/b:0}%"></i></div>
+</td>
+<td>${c}/${f}</td>
+<td>${m}</td>
+</tr>
+`).join('')}
+
+</table>
+</section>
+
+<button onclick="csv()">CSV für Excel</button>
+<button onclick="window.print()">Drucken / PDF</button>
+`;
+
+}
+
+if(tab===4){
+
+h=`
+<section>
+<h2>Vereinsdesign</h2>
+
+<label>Vereinsfarbe</label>
+<input type="color" value="${esc(d.color)}" onchange="d.color=this.value;update()">
+
+<label>Wappen hochladen</label>
+<input type="file" accept="image/*"
+onchange="let f=this.files[0];if(f){let r=new FileReader();r.onload=()=>{d.logo=r.result;update()};r.readAsDataURL(f)}">
+
+<button onclick="d.logo='';update()">Wappen entfernen</button>
+
+<label>Aktuelle Saison</label>
+<input value="${esc(d.season)}" onchange="d.season=this.value;save()">
+</section>
+
+<section>
+<h2>Datensicherung</h2>
+
+<button onclick="download('SV-Sossau-Sicherung.json',JSON.stringify(d),'application/json')">
+Sicherung exportieren
+</button>
+
+<label>Sicherung wiederherstellen (ersetzt alle Daten)</label>
+
+<input type="file" accept=".json" onchange="let f=this.files[0];if(f&&confirm('Alle Daten ersetzen?'))f.text().then(t=>{try{let x=JSON.parse(t);if(!Array.isArray(x.players)||!Array.isArray(x.events)||!x.players.every(p=>/^[a-zA-Z0-9-]+$/.test(p.id))||!x.events.every(e=>/^[a-zA-Z0-9-]+$/.test(e.id)))throw Error();d=x;save();newEvent()}catch(e){alert('Ungültige Sicherung')}})">
+
+<p class="muted">
+Kader, Anwesenheit, Statistiken und Spielernotizen bleiben im lokalen Browserspeicher.
+Nur ausdrücklich veröffentlichte Termindaten werden an die Spieler-App übertragen.
+Regelmäßig sichern. Gesundheitsangaben vertraulich behandeln.
+</p>
+</section>
+`;
+
+}
+
+$('app').innerHTML=h;
+
+}
+
+render();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+
+const syncEl=id=>document.getElementById(id);
+
+let syncDB=null;
+
+try{
+if(!window.supabase){
+throw new Error('Supabase konnte nicht geladen werden.');
+}
+
+syncDB=window.supabase.createClient(
+'https://wobgzemipxvwmqgbltok.supabase.co',
+'sb_publishable_33oCinmFvT-mxzPIGWFAxw_haEpNf7b',
+{auth:{storageKey:'sossau-trainer-sync'}}
+);
+
+}catch(error){
+syncEl('syncStatus').textContent=error.message;
+}
+
+async function syncCheckTrainer(user){
+
+if(!user||!syncDB)return false;
+
+const {data,error}=await syncDB
+.from('profiles')
+.select('role,approved')
+.eq('id',user.id)
+.maybeSingle();
+
+if(error)throw error;
+
+return data?.role==='trainer'&&data?.approved===true;
+
+}
 
 async function syncLogin(){
-  const {error} = await syncDB.auth.signInWithPassword({
-    email:syncEl('syncEmail').value,
-    password:syncEl('syncPassword').value
-  });
 
-  if(error){
-    syncEl('syncStatus').textContent = error.message;
-    return;
-  }
+if(!syncDB){
+syncEl('syncStatus').textContent='Keine Verbindung zu Supabase.';
+return;
+}
 
-  syncEl('syncPassword').value = '';
-  syncEl('syncStatus').textContent = 'Angemeldet';
-  syncLoadEvents();
+syncEl('syncLoginButton').disabled=true;
+syncEl('syncStatus').textContent='Anmeldung läuft ...';
+
+try{
+
+const {data,error}=await syncDB.auth.signInWithPassword({
+email:syncEl('syncEmail').value.trim(),
+password:syncEl('syncPassword').value
+});
+
+if(error)throw error;
+
+if(!await syncCheckTrainer(data.user)){
+await syncDB.auth.signOut();
+throw new Error('Dieses Konto besitzt keine Trainerfreigabe.');
+}
+
+syncEl('syncPassword').value='';
+syncEl('syncStatus').textContent='✓ Als Trainer angemeldet';
+
+syncLoadEvents();
+
+}catch(error){
+syncEl('syncStatus').textContent='Anmeldung fehlgeschlagen: '+error.message;
+}finally{
+syncEl('syncLoginButton').disabled=false;
+}
+
 }
 
 async function syncLogout(){
-  await syncDB.auth.signOut();
-  syncEl('syncStatus').textContent = 'Nicht angemeldet';
+
+if(!syncDB)return;
+
+try{
+
+const {error}=await syncDB.auth.signOut();
+
+if(error)throw error;
+
+syncEl('syncStatus').textContent='Nicht angemeldet';
+syncEl('syncPassword').value='';
+syncEl('syncResult').textContent='';
+
+}catch(error){
+syncEl('syncStatus').textContent=error.message;
+}
+
 }
 
 function syncLoadEvents(){
-  const select = syncEl('syncEvent');
-  select.replaceChildren();
 
-  const today = new Date();
-  today.setHours(0,0,0,0);
+const select=syncEl('syncEvent');
+const previous=select.value;
 
-  d.events
-    .filter(e => new Date(e.date+'T23:59') >= today)
-    .sort((a,b) => a.date.localeCompare(b.date))
-    .forEach(e => {
-      const option = document.createElement('option');
-      option.value = e.id;
-      option.textContent = e.date+' – '+e.type+
-        (e.opponent ? ' – '+e.opponent : '');
-      select.appendChild(option);
-    });
+select.replaceChildren();
 
-  syncDeadline();
+const now=new Date();
+now.setHours(0,0,0,0);
+
+d.events
+.filter(e=>new Date(e.date+'T23:59')>=now)
+.sort((a,b)=>a.date.localeCompare(b.date))
+.forEach(e=>{
+
+const option=document.createElement('option');
+
+option.value=String(e.id);
+option.textContent=
+e.date.split('-').reverse().join('.')+
+' – '+e.type+
+(e.opponent?' – '+e.opponent:'')+
+(e.start?' – '+e.start+' Uhr':'');
+
+select.appendChild(option);
+
+});
+
+if(Array.from(select.options).some(o=>o.value===previous)){
+select.value=previous;
 }
 
-function syncDeadline(){
-  const e = d.events.find(
-    x => String(x.id) === syncEl('syncEvent').value
-  );
+syncDeadline();
 
-  if(!e || !e.start){
-    syncEl('syncDeadlineInput').value = '';
-    return;
-  }
+}
 
-  const start = new Date(e.date+'T'+const hours = /spiel/i.test(e.type) ? 24 : 3;
-const replacementEnd = new Date(
-  start.getTime() + 48 * 3600000
+function syncLocalDate(date){
+
+return new Date(
+date.getTime()-date.getTimezoneOffset()*60000
+).toISOString().slice(0,16);
+
+}
+
+let syncSelectionVersion=0;
+
+async function syncDeadline(){
+
+const version=++syncSelectionVersion;
+
+const e=d.events.find(
+x=>String(x.id)===syncEl('syncEvent').value
 );
 
-const replacementLocal = new Date(
-  replacementEnd.getTime() -
-  replacementEnd.getTimezoneOffset() * 60000
+syncEl('syncDeadlineInput').value='';
+syncEl('syncReplacementDeadline').value='';
+syncEl('syncReplacement').value='';
+syncEl('syncResult').textContent='';
+
+if(!e||!e.start)return;
+
+const start=new Date(e.date+'T'+e.start);
+
+if(isNaN(start.getTime()))return;
+
+const hours=/spiel/i.test(e.type)?24:3;
+
+const deadline=new Date(
+start.getTime()-hours*3600000
 );
 
-syncEl('syncReplacementDeadline').value =
-  replacementLocal.toISOString().slice(0,16);
+const replacementEnd=new Date(
+start.getTime()+48*3600000
+);
 
-syncEl('syncReplacement').value = '';
-  const deadline = new Date(start.getTime()-hours*3600000);
+syncEl('syncDeadlineInput').value=syncLocalDate(deadline);
 
-  const local = new Date(
-    deadline.getTime()-deadline.getTimezoneOffset()*60000
-  );
+syncEl('syncReplacementDeadline').value=syncLocalDate(replacementEnd);
 
-  syncEl('syncDeadlineInput').value =
-    local.toISOString().slice(0,16);
+if(!syncDB)return;
+
+try{
+
+const {data:{session}}=await syncDB.auth.getSession();
+
+if(!session)return;
+
+if(!await syncCheckTrainer(session.user))return;
+
+const {data:existing,error}=await syncDB
+.from('events')
+.select('deadline,replacement_task,replacement_deadline')
+.eq('teammanager_id',String(e.id))
+.maybeSingle();
+
+if(version!==syncSelectionVersion)return;
+
+if(error)throw error;
+
+if(existing){
+
+if(existing.deadline){
+syncEl('syncDeadlineInput').value=
+syncLocalDate(new Date(existing.deadline));
+}
+
+syncEl('syncReplacement').value=
+existing.replacement_task||'';
+
+if(existing.replacement_deadline){
+syncEl('syncReplacementDeadline').value=
+syncLocalDate(new Date(existing.replacement_deadline));
+}
+
+}
+
+}catch(error){
+
+if(version===syncSelectionVersion){
+syncEl('syncResult').textContent=
+'Vorhandene Termindaten konnten nicht geladen werden: '+error.message;
+}
+
+}
+
 }
 
 async function syncPublish(){
-  const result = syncEl('syncResult');
 
-  const e = d.events.find(
-    x => String(x.id) === syncEl('syncEvent').value
-  );
+const result=syncEl('syncResult');
 
-  if(!e || !e.start){
-    result.textContent = 'Bitte Termin mit Uhrzeit auswählen.';
-    return;
-  }
-
-  const {data:{user}} = await syncDB.auth.getUser();
-
-  if(!user){
-    result.textContent = 'Bitte zuerst anmelden.';
-    return;
-  }
-
-  const start = new Date(e.date+'T'+e.start);
-  const deadline = new Date(syncEl('syncDeadlineInput').value);
-
-  if(isNaN(start.getTime()) ||
-     isNaN(deadline.getTime()) ||
-     deadline > start){
-    result.textContent = 'Bitte gültige Rückmeldefrist eingeben.';
-    return;
-  }
-
-  const types = {
-    'Training':'training',
-    'Spiel':'spiel',
-    'Testspiel':'testspiel',
-    'Freiwillig':'training',
-    'Kleinfeldt.':'sonstiges'
-  };
-
-  let end = e.end ? new Date(e.date+'T'+e.end) : null;
-
-  if(end && end < start){
-    end.setDate(end.getDate()+1);
-  }
-
-  const payload = {
-    teammanager_id:String(e.id),
-    title:e.type+(e.opponent ? ' gegen '+e.opponent : ''),
-    type:types[e.type] || 'sonstiges',
-    starts_at:start.toISOString(),
-    ends_at:end ? end.toISOString() : null,
-    location:e.place || null,
-    deadline:deadline.toISOString(),
-replacement_task:
-  syncEl('syncReplacement').value.trim() || null,
-replacement_deadline:
-  syncEl('syncReplacementDeadline').value
-  ? new Date(
-      syncEl('syncReplacementDeadline').value
-    ).toISOString()
-  : null
-  };
-
-  result.textContent = 'Termin wird übertragen...';
-if (!payload.replacement_task) {
-  const {data: existing, error: readError} = await syncDB
-    .from('events')
-    .select('replacement_task,replacement_deadline')
-    .eq('teammanager_id', String(e.id))
-    .maybeSingle();
-
-  if (readError) {
-    result.textContent = 'Fehler: ' + readError.message;
-    return;
-  }
-
-  if (existing) {
-    payload.replacement_task = existing.replacement_task;
-    payload.replacement_deadline = existing.replacement_deadline;
-  }
-}
-  const {error} = await syncDB
-    .from('events')
-    .upsert(payload,{onConflict:'teammanager_id'});
-
-  result.textContent = error
-    ? 'Fehler: '+error.message
-    : 'Termin erfolgreich veröffentlicht!';
+if(!syncDB){
+result.textContent='Keine Verbindung zu Supabase.';
+return;
 }
 
-syncDB.auth.getSession().then(({data})=>{
-  if(data.session){
-    syncEl('syncStatus').textContent = 'Angemeldet';
-  }
-  syncLoadEvents();
-});
+const e=d.events.find(
+x=>String(x.id)===syncEl('syncEvent').value
+);
+
+if(!e||!e.start){
+result.textContent='Bitte Termin mit Uhrzeit auswählen.';
+return;
+}
+
+syncEl('syncPublishButton').disabled=true;
+
+try{
+
+const {data:{user},error:userError}=await syncDB.auth.getUser();
+
+if(userError||!user){
+throw new Error('Bitte zuerst als Trainer anmelden.');
+}
+
+if(!await syncCheckTrainer(user)){
+throw new Error('Keine Trainerberechtigung.');
+}
+
+const start=new Date(e.date+'T'+e.start);
+
+const deadline=new Date(
+syncEl('syncDeadlineInput').value
+);
+
+if(
+isNaN(start.getTime())||
+isNaN(deadline.getTime())||
+deadline>start
+){
+throw new Error('Bitte gültige Rückmeldefrist eingeben.');
+}
+
+const types={
+'Training':'training',
+'Spiel':'spiel',
+'Testspiel':'testspiel',
+'Freiwillig':'training',
+'Kleinfeldt.':'sonstiges'
+};
+
+let end=e.end?new Date(e.date+'T'+e.end):null;
+
+if(end&&isNaN(end.getTime())){
+throw new Error('Ungültige Endzeit.');
+}
+
+if(end&&end<start){
+end.setDate(end.getDate()+1);
+}
+
+let replacementTask=syncEl('syncReplacement').value.trim();
+
+let replacementDeadline=syncEl('syncReplacementDeadline').value
+?new Date(syncEl('syncReplacementDeadline').value)
+:null;
+
+const {data:existing,error:readError}=await syncDB
+.from('events')
+.select('replacement_task,replacement_deadline')
+.eq('teammanager_id',String(e.id))
+.maybeSingle();
+
+if(readError)throw readError;
+
+if(!replacementTask&&existing?.replacement_task){
+
+replacementTask=existing.replacement_task;
+
+replacementDeadline=existing.replacement_deadline
+?new Date(existing.replacement_deadline)
+:replacementDeadline;
+
+}
+
+if(replacementTask){
+
+if(
+!replacementDeadline||
+isNaN(replacementDeadline.getTime())||
+replacementDeadline<=start
+){
+throw new Error('Bitte eine gültige Abgabefrist nach Trainingsbeginn eingeben.');
+}
+
+}
+
+const payload={
+
+teammanager_id:String(e.id),
+
+title:e.type+(e.opponent?' gegen '+e.opponent:''),
+
+type:types[e.type]||'sonstiges',
+
+starts_at:start.toISOString(),
+
+ends_at:end?end.toISOString():null,
+
+location:e.place||null,
+
+deadline:deadline.toISOString(),
+
+replacement_task:replacementTask||null,
+
+replacement_deadline:replacementTask&&replacementDeadline
+?replacementDeadline.toISOString()
+:null
+
+};
+
+result.textContent='Termin wird übertragen ...';
+
+const {error}=await syncDB
+.from('events')
+.upsert(payload,{onConflict:'teammanager_id'});
+
+if(error)throw error;
+
+result.textContent='✓ Termin erfolgreich veröffentlicht!';
+
+}catch(error){
+
+result.textContent='Fehler: '+error.message;
+
+}finally{
+
+syncEl('syncPublishButton').disabled=false;
+
+}
+
+}
+
+async function syncInit(){
+
+syncLoadEvents();
+
+if(!syncDB)return;
+
+try{
+
+const {data,error}=await syncDB.auth.getSession();
+
+if(error)throw error;
+
+if(data.session){
+
+if(await syncCheckTrainer(data.session.user)){
+
+syncEl('syncStatus').textContent='✓ Als Trainer angemeldet';
+
+await syncDeadline();
+
+}else{
+
+await syncDB.auth.signOut();
+
+syncEl('syncStatus').textContent='Nicht angemeldet';
+
+}
+
+}
+
+}catch(error){
+
+syncEl('syncStatus').textContent='Verbindungsfehler: '+error.message;
+
+}
+
+}
+
+syncInit();
+
 </script>
+
+</body>
 </html>
