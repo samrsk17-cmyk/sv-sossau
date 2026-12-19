@@ -115,6 +115,11 @@ Termin veröffentlichen
 <p class="muted">Rückmeldungen der freigegebenen Spielerkonten. Keine Änderung der Anwesenheitsstatistik.</p>
 <button class="homebutton" onclick="syncResponses()">Rückmeldungen aktualisieren</button>
 <div id="responseList" role="status"></div>
+<hr>
+<h2>👥 Spielerverwaltung</h2>
+<p class="muted">Identität vor Freigabe persönlich prüfen. E-Mail-Adressen sind nicht verifiziert.</p>
+<button class="homebutton" onclick="loadAccounts()">Spielerkonten aktualisieren</button>
+<div id="accountList" role="status"></div>
 </section>
 </main>
 
@@ -673,6 +678,7 @@ syncEl('syncPassword').value='';
 syncEl('syncStatus').textContent='✓ Als Trainer angemeldet';
 
 syncLoadEvents();
+void loadAccounts();
 
 }catch(error){
 syncEl('syncStatus').textContent='Anmeldung fehlgeschlagen: '+error.message;
@@ -998,6 +1004,7 @@ if(await syncCheckTrainer(data.session.user)){
 syncEl('syncStatus').textContent='✓ Als Trainer angemeldet';
 
 await syncDeadline();
+void loadAccounts();
 
 }else{
 
@@ -1076,7 +1083,59 @@ async function syncResponses(){
  add(list,'p','Lokaler Kader: '+d.players.filter(p=>p.active).length+' aktive Spieler. Noch nicht verknüpfte Konten werden nicht als offen gezählt.').className='muted';
  }catch(error){if(current())list.textContent='Rückmeldungen konnten nicht geladen werden: '+error.message;}
 }
-if(syncDB)syncDB.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT')clearResponses();});
+let accountVersion=0;
+function clearAccounts(){accountVersion++;syncEl('accountList').replaceChildren();}
+async function loadAccounts(){
+ const version=++accountVersion;
+ const list=syncEl('accountList');
+ list.textContent='Spielerkonten werden geladen ...';
+ try{
+ if(!syncDB)throw Error('Keine Verbindung zu Supabase.');
+ const {data:{user},error:authError}=await syncDB.auth.getUser();
+ if(authError||!user||!await syncCheckTrainer(user))throw Error('Bitte zuerst als Trainer anmelden.');
+ const {data,error}=await syncDB.rpc('list_player_accounts');
+ if(error)throw error;
+ if(version!==accountVersion)return;
+ const accounts=data||[];
+ const used=new Set(accounts.map(a=>a.teammanager_player_id).filter(Boolean).map(String));
+ list.replaceChildren();
+ function add(parent,tag,text){const n=document.createElement(tag);n.textContent=text;parent.appendChild(n);return n;}
+ const pending=accounts.filter(a=>!a.approved);
+ add(list,'h3','Offene Registrierungen ('+pending.length+')');
+ if(!pending.length)add(list,'p','Keine offenen Registrierungen.').className='muted';
+ for(const a of pending){
+ const card=add(list,'article','');
+ add(card,'b',a.full_name||'Spieler ohne Namen');
+ add(card,'p',a.email||'Keine E-Mail').className='muted';
+ const label=add(card,'label','Bestehendes Kadermitglied auswählen');
+ const select=add(label,'select','');
+ const empty=add(select,'option','Bitte auswählen');empty.value='';
+ for(const p of d.players.filter(p=>p.active&&!used.has(String(p.id))).sort((a,b)=>a.name.localeCompare(b.name,'de'))){const o=add(select,'option',p.name);o.value=String(p.id);}
+ const row=add(card,'div','');row.className='row';
+ const approve=add(row,'button','Freigeben');approve.className='primary';approve.disabled=true;
+ const reject=add(row,'button','Ablehnen');
+ select.onchange=()=>{approve.disabled=!select.value;};
+ const message=add(card,'p','');message.className='muted';
+ async function act(accept){
+ const player=d.players.find(p=>p.active&&String(p.id)===select.value);
+ if(accept&&(!player||used.has(String(player.id)))){message.textContent='Bitte ein verfügbares Kadermitglied auswählen.';return;}
+ if(!confirm(accept?'Identität geprüft? '+a.full_name+' mit '+player.name+' verknüpfen und freigeben?':'Registrierung von '+a.full_name+' endgültig löschen?'))return;
+ approve.disabled=reject.disabled=select.disabled=true;
+ try{
+ const {error}=await syncDB.rpc(accept?'approve_player':'reject_player',accept?{p_user_id:a.id,p_teammanager_player_id:String(player.id)}:{p_user_id:a.id});
+ if(error)throw error;
+ await loadAccounts();void syncResponses();
+ }catch(error){message.textContent='Fehler: '+error.message;reject.disabled=select.disabled=false;approve.disabled=!select.value;}
+ }
+ approve.onclick=()=>act(true);reject.onclick=()=>act(false);
+ }
+ const approved=accounts.filter(a=>a.approved);
+ add(list,'h3','Freigegebene Spielerkonten ('+approved.length+')');
+ if(!approved.length)add(list,'p','Keine freigegebenen Konten.').className='muted';
+ for(const a of approved){const card=add(list,'article','');add(card,'b',a.full_name||'Spieler ohne Namen');add(card,'p',a.email||'Keine E-Mail').className='muted';const p=d.players.find(p=>String(p.id)===String(a.teammanager_player_id));add(card,'p',p?'Kader: '+p.name+(p.active?'':' (archiviert)'):a.teammanager_player_id?'Kaderzuordnung lokal nicht gefunden':'Noch nicht mit dem Kader verknüpft').className='muted';}
+ }catch(error){if(version===accountVersion)list.textContent='Spielerkonten konnten nicht geladen werden: '+error.message;}
+}
+if(syncDB)syncDB.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){clearResponses();clearAccounts();}});
 syncInit();
 
 </script>
