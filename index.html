@@ -120,6 +120,8 @@ Termin veröffentlichen
 <p class="muted">Identität vor Freigabe persönlich prüfen. E-Mail-Adressen sind nicht verifiziert.</p>
 <button class="homebutton" onclick="loadAccounts()">Spielerkonten aktualisieren</button>
 <div id="accountList" role="status"></div>
+<hr><h2>📊 Umfragen</h2>
+<form id="pollForm"><label>Frage<input id="pollQuestion" required></label><label>Beschreibung (optional)<textarea id="pollDescription"></textarea></label><label>Antwortmöglichkeiten (eine pro Zeile)<textarea id="pollOptions" rows="4" required></textarea></label><label>Auswahlart<select id="pollMode"><option value="single">Einfachauswahl</option><option value="multiple">Mehrfachauswahl</option></select></label><label>Abstimmungsfrist<input id="pollDeadline" type="datetime-local" required></label><button id="pollCreate" class="primary" type="submit">Umfrage veröffentlichen</button></form><p id="pollMessage" role="status"></p><button class="homebutton" onclick="loadTrainerPolls()">Umfragen und Ergebnisse aktualisieren</button><div id="trainerPollList"></div>
 </section>
 </main>
 
@@ -1136,6 +1138,15 @@ async function loadAccounts(){
  }catch(error){if(version===accountVersion)list.textContent='Spielerkonten konnten nicht geladen werden: '+error.message;}
 }
 if(syncDB)syncDB.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){clearResponses();clearAccounts();}});
+let pollVersion=0;
+function clearPolls(){pollVersion++;syncEl('trainerPollList').replaceChildren();syncEl('pollForm').reset();syncEl('pollMessage').textContent='';}
+async function pollTrainer(){if(!syncDB)throw Error('Keine Verbindung.');const {data,error}=await syncDB.auth.getUser();if(error||!await syncCheckTrainer(data?.user))throw Error('Bitte als Trainer anmelden.');}
+async function pollGet(q){const {data,error}=await q;if(error)throw error;return data;}
+function pollAdd(p,tag,t){const n=document.createElement(tag);n.textContent=t||'';p.append(n);return n;}
+async function loadTrainerPolls(){const v=++pollVersion,l=syncEl('trainerPollList');l.textContent='Umfragen werden geladen ...';try{await pollTrainer();const [polls,options,votes,players]=await Promise.all([pollGet(syncDB.from('polls').select('id,question,description,deadline,allow_multiple').order('deadline',{ascending:false})),pollGet(syncDB.from('poll_options').select('id,poll_id,label')),pollGet(syncDB.from('poll_votes').select('poll_id,option_id,player_id')),pollGet(syncDB.from('profiles').select('id,full_name').eq('role','player').eq('approved',true))]);if(v!==pollVersion)return;l.replaceChildren();if(!polls.length)pollAdd(l,'p','Keine Umfragen vorhanden.');const names=new Map(players.map(p=>[p.id,p.full_name]));for(const p of polls){const c=pollAdd(l,'article');pollAdd(c,'h3',p.question);if(p.description)pollAdd(c,'p',p.description);pollAdd(c,'p',(p.allow_multiple?'Mehrfachauswahl':'Einfachauswahl')+' · '+(Date.now()>=new Date(p.deadline).getTime()?'Beendet':'Offen')+' · Frist: '+new Date(p.deadline).toLocaleString('de-DE',{timeZone:'Europe/Berlin'})).className='muted';const pv=votes.filter(x=>x.poll_id===p.id),ids=new Set(pv.map(x=>x.player_id));pollAdd(c,'p',ids.size+' abgestimmt · '+players.filter(x=>!ids.has(x.id)).length+' offen (freigegebene Konten)');for(const o of options.filter(x=>x.poll_id===p.id)){const ov=pv.filter(x=>x.option_id===o.id);pollAdd(c,'h3',o.label+' ('+ov.length+')');pollAdd(c,'p',ov.map(x=>names.get(x.player_id)||'Unbekanntes Konto').join(', ')||'Keine Stimmen');}pollAdd(c,'p','Noch offen: '+(players.filter(x=>!ids.has(x.id)).map(x=>x.full_name).join(', ')||'Niemand')).className='muted';}}catch(e){if(v===pollVersion)l.textContent=e.message;}}
+syncEl('pollForm').onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,b=syncEl('pollCreate'),m=syncEl('pollMessage');b.disabled=true;try{await pollTrainer();const opts=syncEl('pollOptions').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),dt=new Date(syncEl('pollDeadline').value);if(opts.length<2||!Number.isFinite(dt.getTime())||dt<=new Date())throw Error('Mindestens zwei Antworten und eine zukünftige Frist erforderlich.');await pollGet(syncDB.rpc('create_poll',{p_question:syncEl('pollQuestion').value.trim(),p_description:syncEl('pollDescription').value.trim(),p_deadline:dt.toISOString(),p_allow_multiple:syncEl('pollMode').value==='multiple',p_options:opts}));f.reset();m.textContent='✓ Umfrage veröffentlicht';await loadTrainerPolls();}catch(e){m.textContent=e.message;}finally{b.disabled=false;}};
+if(syncDB)syncDB.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')clearPolls();});
+
 syncInit();
 
 </script>
