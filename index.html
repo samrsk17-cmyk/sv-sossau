@@ -57,6 +57,26 @@ nav,button,input,select,textarea,.noprint,#cloudSync{display:none!important}
 body{background:white}
 article,section{break-inside:avoid}
 }
+
+/* Mobile navigation and consistent cards */
+:root{--club:#17623d;--line:#dce5df}
+body{line-height:1.45;-webkit-text-size-adjust:100%}
+header{padding:20px max(18px,calc((100vw - 720px)/2));padding-top:calc(18px + env(safe-area-inset-top));border-radius:0 0 22px 22px}
+header h1{font-size:27px;line-height:1.15} header img{width:56px;height:56px}
+main{padding:14px 12px calc(110px + env(safe-area-inset-bottom))}
+nav{grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;padding-left:3px;padding-right:3px}
+nav button{font-size:clamp(8px,2.4vw,12px);padding:7px 0;white-space:nowrap;min-width:0;line-height:1.15}
+nav button span{font-size:21px;line-height:1.2}
+section,article{border:1px solid var(--line);box-shadow:0 2px 8px #163c2008;padding:15px;margin-bottom:12px;min-width:0;overflow-wrap:anywhere}
+section article{background:#f7faf8;box-shadow:none;border-radius:12px;padding:12px}
+h2{font-size:19px;line-height:1.25}h3{font-size:16px;margin:16px 0 8px}p{margin:8px 0 12px}
+label{font-weight:600;color:#42584b;margin-top:12px}input,select,textarea{min-width:0;font-size:16px;border-color:#cbd8cf}select{width:100%}textarea{resize:vertical}
+button{font-weight:600;border-radius:11px;padding:10px 12px}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--club);outline-offset:2px}
+article>button{margin:4px 3px 0 0;font-size:13px}.homebutton{text-align:center}.metrics{gap:6px}.metric{font-size:11px;border:1px solid var(--line);padding:10px 4px}.metric strong{font-size:24px}
+#cloudSync{margin:0;border:0} .cloud-panel{scroll-margin-top:12px}.cloud-panel ul{padding-left:22px}.cloud-panel li{padding:4px 0}.cloud-panel a{color:var(--club)}
+.roster-card{padding:4px 14px}.roster-card summary{padding:12px 0;color:#17231e}.player-state{float:right;font-size:12px;color:#65736b;font-weight:400}.roster-card details[open]{padding-bottom:12px}
+#pollForm button{width:100%;margin-top:12px}.savebar{bottom:calc(85px + env(safe-area-inset-bottom))}table{font-size:12px}td,th{overflow-wrap:anywhere}
+@media print{.cloud-panel{display:none!important}}
 </style>
 </head>
 
@@ -74,8 +94,8 @@ Teammanager
 <div id="warning" role="alert"></div>
 <div id="app"></div>
 
-<section id="cloudSync">
-<h2>📲 Spieler-App</h2>
+<section id="trainerLogin" class="cloud-panel" hidden>
+<h2>Traineranmeldung</h2><p class="muted">Einmal anmelden für Termine, Spielerkonten und Umfragen.</p>
 
 <label>Trainer-E-Mail</label>
 <input id="syncEmail" type="email" autocomplete="email">
@@ -88,7 +108,10 @@ Teammanager
 <button onclick="syncLogout()">Abmelden</button>
 </div>
 
-<p id="syncStatus">Nicht angemeldet</p>
+<p id="syncStatus">Nicht angemeldet</p><a href="https://sv-sossau-app.vercel.app/" target="_blank" rel="noopener">Spieler-App öffnen</a>
+</section>
+<div id="cloudSync" class="cloud-panel" hidden>
+<section><h2>Termin veröffentlichen</h2><p class="muted">Gespeicherten Termin auswählen und an die Spieler-App übertragen.</p><p class="loginhint muted"></p>
 
 <button onclick="syncLoadEvents()">Termine laden</button>
 
@@ -110,19 +133,20 @@ Termin veröffentlichen
 </button>
 
 <p id="syncResult" role="status"></p>
-<hr>
-<h2>📋 Teilnehmerübersicht</h2>
+</section><section id="responsesPanel">
+<h2>Teilnehmerübersicht</h2>
 <p class="muted">Rückmeldungen der freigegebenen Spielerkonten. Keine Änderung der Anwesenheitsstatistik.</p>
 <button class="homebutton" onclick="syncResponses()">Rückmeldungen aktualisieren</button>
 <div id="responseList" role="status"></div>
-<hr>
-<h2>👥 Spielerverwaltung</h2>
+</section></div>
+<section id="accountsPanel" class="cloud-panel" hidden>
+<h2>Spielerkonten &amp; Freigaben</h2><p class="loginhint muted"></p>
 <p class="muted">Identität vor Freigabe persönlich prüfen. E-Mail-Adressen sind nicht verifiziert.</p>
 <button class="homebutton" onclick="loadAccounts()">Spielerkonten aktualisieren</button>
 <div id="accountList" role="status"></div>
-<hr><h2>📊 Umfragen</h2>
-<form id="pollForm"><label>Frage<input id="pollQuestion" required></label><label>Beschreibung (optional)<textarea id="pollDescription"></textarea></label><label>Antwortmöglichkeiten (eine pro Zeile)<textarea id="pollOptions" rows="4" required></textarea></label><label>Auswahlart<select id="pollMode"><option value="single">Einfachauswahl</option><option value="multiple">Mehrfachauswahl</option></select></label><label>Abstimmungsfrist<input id="pollDeadline" type="datetime-local" required></label><button id="pollCreate" class="primary" type="submit">Umfrage veröffentlichen</button></form><p id="pollMessage" role="status"></p><button class="homebutton" onclick="loadTrainerPolls()">Umfragen und Ergebnisse aktualisieren</button><div id="trainerPollList"></div>
-</section>
+</section><div id="pollPanel" class="cloud-panel" hidden><section><h2>Neue Umfrage</h2><p class="loginhint muted"></p>
+<form id="pollForm"><label>Frage<input id="pollQuestion" required></label><label>Beschreibung (optional)<textarea id="pollDescription"></textarea></label><label>Antwortmöglichkeiten (eine pro Zeile)<textarea id="pollOptions" rows="4" required></textarea></label><label>Auswahlart<select id="pollMode"><option value="single">Einfachauswahl</option><option value="multiple">Mehrfachauswahl</option></select></label><label>Abstimmungsfrist<input id="pollDeadline" type="datetime-local" required></label><button id="pollCreate" class="primary" type="submit">Umfrage veröffentlichen</button></form><p id="pollMessage" role="status"></p></section><section><h2>Umfragen und Ergebnisse</h2><button class="homebutton" onclick="loadTrainerPolls()">Umfragen und Ergebnisse aktualisieren</button><div id="trainerPollList"></div>
+</section></div>
 </main>
 
 <script>
@@ -167,7 +191,7 @@ entries:{}
 };
 
 const statuses=['Anwesend','Entschuldigt','Unentschuldigt'];
-const labels=['✓ Zusage','Entschuldigt','Nicht entschuldigt'];
+const labels=['✓ Anwesend','Entschuldigt','Unentschuldigt'];
 
 function defaults(){
 d.players.filter(p=>p.active).forEach(p=>{
@@ -306,6 +330,14 @@ download(
 );
 }
 
+function filterRoster(q){document.querySelectorAll('.roster-card').forEach(n=>n.hidden=!n.dataset.name.toLocaleLowerCase('de').includes(q.trim().toLocaleLowerCase('de')));}
+function goTab(i){
+ if(i===0&&!selected&&!Object.values(draft.entries).some(x=>x.status))defaults();
+ tab=i;render();window.scrollTo(0,0);
+ if(i===2)syncLoadEvents();
+ if(i===1)void loadAccounts();
+ if(i===6)void loadTrainerPolls();
+}
 function render(){
 
 document.documentElement.style.setProperty('--club',d.color);
@@ -319,10 +351,11 @@ $('nav').innerHTML=[
 [2,'Termine','▦'],
 [1,'Kader','♟'],
 [3,'Statistik','▥'],
+[6,'Umfragen','☷'],
 [4,'Setup','⚙']
 ].map(([i,x,ic])=>`
 <button class="${tab===i?'active':''}"
-onclick="if(${i}===0&&!selected&&!Object.values(draft.entries).some(x=>x.status))defaults();tab=${i};render();window.scrollTo(0,0)">
+aria-current="${tab===i?'page':'false'}" onclick="goTab(${i})">
 <span>${ic}</span>${x}
 </button>
 `).join('');
@@ -341,7 +374,7 @@ h=`
 <button class="primary homebutton" onclick="newEvent();window.scrollTo(0,0)">
 ＋ Anwesenheit erfassen
 </button>
-<button class="homebutton" onclick="document.getElementById('cloudSync').scrollIntoView({behavior:'smooth'})">
+<button class="homebutton" onclick="goTab(2);document.getElementById('cloudSync').scrollIntoView({behavior:'smooth'})">
 📲 Spieler-App / Termine veröffentlichen
 </button>
 </section>
@@ -422,14 +455,14 @@ ${draft.type==='Spiel'?`
 <input value="${esc(draft.opponent)}" onchange="draft.opponent=this.value">
 `:''}
 
-<p>${Object.values(draft.entries).filter(x=>x.status==='Anwesend').length} Zusagen</p>
+<p>${Object.values(draft.entries).filter(x=>x.status==='Anwesend').length} als anwesend markiert</p>
 
 <p class="muted">
-Neue und noch nicht erfasste geplante Termine starten mit Zusage für alle aktiven Spieler. Erst beim Speichern zählen die Einträge zur Statistik.
+Hier wird die tatsächliche Anwesenheit erfasst, nicht die Rückmeldung aus der Spieler-App. Bitte Status vor dem Speichern prüfen.
 </p>
 
 <button onclick="d.players.filter(p=>p.active).forEach(p=>entry(p.id).status='Anwesend');render()">
-Alle auf Zusage
+Alle auf anwesend
 </button>
 </section>
 `;
@@ -481,8 +514,9 @@ h=`<section>
 </button>
 </section>`;
 
+h+=`<section class="roster-tools"><h2>Lokaler Kader</h2><p class="muted">${d.players.filter(p=>p.active).length} aktiv · ${d.players.filter(p=>!p.active).length} archiviert</p><label for="rosterSearch">Spieler suchen</label><input id="rosterSearch" type="search" placeholder="Name eingeben" oninput="filterRoster(this.value)"></section>`;
 h+=d.players.map((p,i)=>`
-<article>
+<article class="roster-card" data-name="${esc(p.name)}"><details><summary><b>${esc(p.name)}</b><span class="player-state">${p.active?'Aktiv':'Archiviert'}</span></summary>
 <label>Name</label>
 <input value="${esc(p.name)}" onchange="d.players[${i}].name=this.value;save()">
 
@@ -492,7 +526,7 @@ h+=d.players.map((p,i)=>`
 <button onclick="d.players[${i}].active=!d.players[${i}].active;update()">
 ${p.active?'Archivieren':'Aktivieren'}
 </button>
-</article>
+</details></article>
 `).join('');
 
 }
@@ -514,7 +548,7 @@ ${esc(e.detail)} · ${esc(e.place)} ${esc(e.start)} ${esc(e.end)}
 <button onclick="openEvent('${e.id}')">Bearbeiten</button>
 <button onclick="openResponses(this.dataset.event)" data-event="${esc(e.id)}">📋 Rückmeldungen</button>
 
-<button onclick="if(confirm('Termin löschen?')){d.events=d.events.filter(e=>e.id!=='${e.id}');if(selected==='${e.id}'){selected='';draft={date:today,type:'Training',opponent:'',season:d.season,entries:{}}}update()}">
+<button onclick="if(confirm('Termin lokal löschen? Ein bereits veröffentlichter Termin bleibt in der Spieler-App bestehen.')){d.events=d.events.filter(e=>e.id!=='${e.id}');if(selected==='${e.id}'){selected='';draft={date:today,type:'Training',opponent:'',season:d.season,entries:{}}}update()}">
 Löschen
 </button>
 </article>
@@ -606,7 +640,12 @@ Regelmäßig sichern. Gesundheitsangaben vertraulich behandeln.
 
 }
 
+for(const id of ['accountsPanel','cloudSync']) if($(id).parentElement===$('app')) document.querySelector('main').append($(id));
 $('app').innerHTML=h;
+for(const [id,t] of [['cloudSync',2],['accountsPanel',1],['pollPanel',6],['trainerLogin',4]]) $(id).hidden=tab!==t;
+if(tab===1){const panel=$('accountsPanel');$('app').prepend(panel);panel.hidden=false;}
+if(tab===2) $('app').prepend($('cloudSync'));
+
 
 }
 
@@ -1032,7 +1071,7 @@ function clearResponses(){
  syncEl('responseList').replaceChildren();
 }
 function openResponses(id){
- syncLoadEvents(String(id));
+ tab=2;render();syncLoadEvents(String(id));
  syncEl('cloudSync').scrollIntoView({behavior:'smooth'});
 }
 async function syncResponses(){
@@ -1082,7 +1121,7 @@ async function syncResponses(){
  const ul=add(list,'ul','');
  for(const p of groups[key])add(ul,'li',p.name+(p.reason?' – '+p.reason:''));
  }
- add(list,'p','Lokaler Kader: '+d.players.filter(p=>p.active).length+' aktive Spieler. Noch nicht verknüpfte Konten werden nicht als offen gezählt.').className='muted';
+ add(list,'p','Lokaler Kader: '+d.players.filter(p=>p.active).length+' aktive Spieler. Spieler ohne freigegebenes App-Konto werden nicht als offen gezählt.').className='muted';
  }catch(error){if(current())list.textContent='Rückmeldungen konnten nicht geladen werden: '+error.message;}
 }
 let accountVersion=0;
@@ -1147,6 +1186,16 @@ async function loadTrainerPolls(){const v=++pollVersion,l=syncEl('trainerPollLis
 syncEl('pollForm').onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,b=syncEl('pollCreate'),m=syncEl('pollMessage');b.disabled=true;try{await pollTrainer();const opts=syncEl('pollOptions').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),dt=new Date(syncEl('pollDeadline').value);if(opts.length<2||!Number.isFinite(dt.getTime())||dt<=new Date())throw Error('Mindestens zwei Antworten und eine zukünftige Frist erforderlich.');await pollGet(syncDB.rpc('create_poll',{p_question:syncEl('pollQuestion').value.trim(),p_description:syncEl('pollDescription').value.trim(),p_deadline:dt.toISOString(),p_allow_multiple:syncEl('pollMode').value==='multiple',p_options:opts}));f.reset();m.textContent='✓ Umfrage veröffentlicht';await loadTrainerPolls();}catch(e){m.textContent=e.message;}finally{b.disabled=false;}};
 if(syncDB)syncDB.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')clearPolls();});
 
+function updateLoginHints(){
+ const ok=syncEl('syncStatus').textContent.includes('Als Trainer angemeldet');
+ document.querySelectorAll('.loginhint').forEach(n=>{
+ n.replaceChildren();
+ if(ok){n.textContent='✓ Trainer angemeldet';return;}
+ const b=document.createElement('button');b.textContent='Traineranmeldung öffnen';b.onclick=()=>goTab(4);n.append(b);
+ });
+}
+new MutationObserver(updateLoginHints).observe(syncEl('syncStatus'),{childList:true,characterData:true,subtree:true});
+updateLoginHints();
 syncInit();
 
 </script>
