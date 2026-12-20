@@ -77,6 +77,7 @@ article>button{margin:4px 3px 0 0;font-size:13px}.homebutton{text-align:center}.
 .roster-card{padding:4px 14px}.roster-card summary{padding:12px 0;color:#17231e}.player-state{float:right;font-size:12px;color:#65736b;font-weight:400}.roster-card details[open]{padding-bottom:12px}
 #pollForm button{width:100%;margin-top:12px}.savebar{bottom:calc(85px + env(safe-area-inset-bottom))}table{font-size:12px}td,th{overflow-wrap:anywhere}
 @media print{.cloud-panel{display:none!important}}
+.danger{color:#a52c2c;border-color:#e4baba;margin-left:6px} #archivedRoster .roster-card{margin-top:8px;box-shadow:none;border:1px solid #dce5df}
 </style>
 </head>
 
@@ -330,7 +331,26 @@ download(
 );
 }
 
-function filterRoster(q){document.querySelectorAll('.roster-card').forEach(n=>n.hidden=!n.dataset.name.toLocaleLowerCase('de').includes(q.trim().toLocaleLowerCase('de')));}
+function filterRoster(q){
+ const query=q.trim().toLocaleLowerCase('de');
+ document.querySelectorAll('.roster-card').forEach(n=>n.hidden=!n.dataset.name.toLocaleLowerCase('de').includes(query));
+ if(query && $('archivedRoster')) $('archivedRoster').open=true;
+}
+async function deleteRosterPlayer(id){
+ const p=d.players.find(x=>x.id===id); if(!p)return;
+ if(d.events.some(e=>e.entries?.[id]?.status || e.entries?.[id]?.minutes || e.entries?.[id]?.note)){alert('Dieser Spieler hat historische Daten. Bitte archivieren.');return;}
+ if(!syncDB){alert('Kontoverknüpfung kann nicht geprüft werden. Bitte online als Trainer anmelden.');return;}
+ try{
+ await pollTrainer();
+ const accounts=await pollGet(syncDB.rpc('list_player_accounts'));
+ if(accounts.some(a=>String(a.teammanager_player_id)===String(id))){alert('Dieser Spieler ist mit einem Spielerkonto verknüpft. Bitte archivieren.');return;}
+ if(!confirm((p.name||'Spieler ohne Namen')+' endgültig aus dem lokalen Kader löschen?'))return;
+ if(d.events.some(e=>e.entries?.[id]?.status || e.entries?.[id]?.minutes || e.entries?.[id]?.note))return;
+ d.players=d.players.filter(x=>x.id!==id);
+ for(const e of d.events)if(e.entries)delete e.entries[id];
+ delete draft.entries[id];update();void loadAccounts();
+ }catch(e){alert('Löschen nicht möglich: '+e.message);}
+}
 function goTab(i){
  if(i===0&&!selected&&!Object.values(draft.entries).some(x=>x.status))defaults();
  tab=i;render();window.scrollTo(0,0);
@@ -515,8 +535,9 @@ h=`<section>
 </section>`;
 
 h+=`<section class="roster-tools"><h2>Lokaler Kader</h2><p class="muted">${d.players.filter(p=>p.active).length} aktiv · ${d.players.filter(p=>!p.active).length} archiviert</p><label for="rosterSearch">Spieler suchen</label><input id="rosterSearch" type="search" placeholder="Name eingeben" oninput="filterRoster(this.value)"></section>`;
-h+=d.players.map((p,i)=>`
-<article class="roster-card" data-name="${esc(p.name)}"><details><summary><b>${esc(p.name)}</b><span class="player-state">${p.active?'Aktiv':'Archiviert'}</span></summary>
+const roster=d.players.map((p,i)=>({p,i})).sort((a,b)=>(a.p.name||'').localeCompare(b.p.name||'','de'));
+const cards=items=>items.map(({p,i})=>`
+<article class="roster-card" data-name="${esc(p.name)}"><details><summary><b>${esc(p.name||'Spieler ohne Namen')}</b><span class="player-state">${p.active?'Aktiv':'Archiviert'}</span></summary>
 <label>Name</label>
 <input value="${esc(p.name)}" onchange="d.players[${i}].name=this.value;save()">
 
@@ -526,8 +547,12 @@ h+=d.players.map((p,i)=>`
 <button onclick="d.players[${i}].active=!d.players[${i}].active;update()">
 ${p.active?'Archivieren':'Aktivieren'}
 </button>
+<button class="danger" data-id="${esc(p.id)}" onclick="deleteRosterPlayer(this.dataset.id)">Spieler löschen</button>
 </details></article>
 `).join('');
+h+='<h2>Aktive Spieler</h2>'+ (cards(roster.filter(x=>x.p.active))||'<p class="muted">Keine aktiven Spieler.</p>');
+h+=`<section><details id="archivedRoster"><summary><b>Archivierte Spieler (${roster.filter(x=>!x.p.active).length})</b></summary>${cards(roster.filter(x=>!x.p.active))||'<p class="muted">Keine archivierten Spieler.</p>'}</details></section>`;
+
 
 }
 
